@@ -309,7 +309,7 @@
       <span class="cur-pill">💎 <span id="gemCt">0</span></span>
       <span class="cur-pill">💠 <span id="hyperCt">0</span></span>
     </div>
-    <button id="brawlersBtn">🦂<br>BRAWLERS</button>
+    <button id="brawlersBtn">🦂👻🤖<br>BRAWLERS</button>
     <div class="logo-super">SUPER</div>
     <div class="logo-arena">ARENA</div>
     <div class="logo-pill">LOGO PLACEHOLDER — NAME TBD!</div>
@@ -610,8 +610,9 @@ function pickWeighted(list){
 }
 
 /* ================= 100 BRAWLERS (Ben: "make one hundred different brawlers!") =====
-   All are scorpion variants for now: unique name, colors & belly pattern, same attack.
-   Truly unique heroes with their own attacks come in a later milestone (M4). */
+   M2: not just scorpions anymore! Every brawler is one of 8 species — all our own
+   original characters, all friendly (kid-approved, nothing scary).
+   Truly unique attacks per species come in a later milestone (M4). */
 const SUPER_BOX_EVERY = 10;  // every 10th drop is a SUPER BOX (Star → Mega → SUPER)
 const SUPER_BOX_ITEMS = 5;
 /* boxes can ONLY contain: coins, power points, gems, hyper gems, or brawlers */
@@ -633,14 +634,17 @@ const BR_PREFIX = ['Zippy','Turbo','Mega','Spark','Frosty','Lava','Shadow','Sunn
                    'Thunder','Coco','Ninja','Royal','Disco','Cosmo','Jelly','Bouncy','Wild','Golden'];
 const BR_SUFFIX = ['Claw','Sting','Zoom','Blaze','Fang'];
 const BR_PATTERNS = ['none','spots','stripes','star'];
+/* the 8 species — every one an original SUPER ARENA character */
+const SPECIES = ['scorpion','ghost','pumpkin','robot','teddy','dino','cat','penguin'];
 const BRAWLERS = (()=>{
-  const list = [{ id:0, name:'Scorpio', hue:0, pattern:'none', rarity:'RARE' }]; // the original!
+  const list = [{ id:0, name:'Scorpio', species:'scorpion', hue:0, pattern:'none', rarity:'RARE' }]; // the original!
   for(let i=1;i<100;i++){
     const rr = (i*37) % 100;
     const rarity = rr<40 ? 'RARE' : rr<70 ? 'SUPER RARE' : rr<88 ? 'EPIC' : rr<96 ? 'MYTHIC' : 'LEGENDARY';
     list.push({
       id:i,
       name: BR_PREFIX[i%20] + ' ' + BR_SUFFIX[Math.floor(i/20)],
+      species: SPECIES[i % SPECIES.length],
       hue: Math.round((i*137.5) % 360),
       pattern: BR_PATTERNS[i%4],
       rarity,
@@ -681,6 +685,170 @@ function scorpionSVG(pal, pattern, size){
     +'<path d="M124 70 L146 66 M158 66 L180 70" stroke="#143a66" stroke-width="6" stroke-linecap="round"/>'
     +'<path d="M138 112 Q152 124 166 112" fill="none" stroke="#143a66" stroke-width="6" stroke-linecap="round"/>'
     +'</svg>';
+}
+
+/* ================= MULTI-SPECIES ART (M2) =================
+   Each species is a list of shape "ops" in the same 300x234 box as the scorpion.
+   The SAME ops render two ways: opsToSVG() for cards/menus, drawCharOps() for the
+   battle canvas. Groups animate on canvas: 'A'/'B' shuffle while walking,
+   'flick' swings on attack (around pivot px,py) — like the scorpion's tail. */
+const NV = '#143a66';
+function starPath(cx,cy,k){
+  let d='';
+  for(let i=0;i<10;i++){
+    const ang=-Math.PI/2 + i*Math.PI/5, r=(i%2===0?23:10)*k;
+    d+=(i?'L':'M')+(cx+Math.cos(ang)*r).toFixed(1)+' '+(cy+Math.sin(ang)*r).toFixed(1)+' ';
+  }
+  return d+'Z';
+}
+function patternOps(pal, pattern, cx, cy, k){
+  if(pattern==='spots') return [
+    {t:'c',cx:cx-27*k,cy:cy-8*k,r:10*k,f:pal.dark,a:.55},
+    {t:'c',cx:cx+20*k,cy:cy-14*k,r:8*k,f:pal.dark,a:.55},
+    {t:'c',cx:cx-2*k,cy:cy+16*k,r:7*k,f:pal.dark,a:.55},
+  ];
+  if(pattern==='stripes') return [
+    {t:'p',d:'M'+(cx-52*k)+' '+(cy-16*k)+' Q'+cx+' '+(cy-34*k)+' '+(cx+52*k)+' '+(cy-16*k),s:pal.dark,w:10*k,a:.55},
+    {t:'p',d:'M'+(cx-55*k)+' '+(cy+12*k)+' Q'+cx+' '+(cy-6*k)+' '+(cx+55*k)+' '+(cy+12*k),s:pal.dark,w:10*k,a:.55},
+  ];
+  if(pattern==='star') return [ {t:'p',d:starPath(cx,cy,k),f:'#ffd21f',s:NV,w:4} ];
+  return [];
+}
+function eyesOps(lx,rx,y,r){
+  return [
+    {t:'c',cx:lx,cy:y,r:r,f:'#fff',s:NV,w:5},{t:'c',cx:rx,cy:y,r:r,f:'#fff',s:NV,w:5},
+    {t:'c',cx:lx+3,cy:y+2,r:r*0.45,f:NV},{t:'c',cx:rx+3,cy:y+2,r:r*0.45,f:NV},
+  ];
+}
+const SPECIES_BUILDERS = {
+  ghost: (pal,pattern)=>[
+    {t:'p',d:'M152 40 Q148 18 166 14',s:NV,w:7},
+    {t:'e',cx:76,cy:128,rx:17,ry:11,f:pal.main,s:NV,w:6,g:'A'},
+    {t:'e',cx:228,cy:128,rx:17,ry:11,f:pal.main,s:NV,w:6,g:'flick',px:220,py:118},
+    {t:'p',d:'M84 105 Q84 42 152 42 Q220 42 220 105 L220 182 Q206 166 192 182 Q178 198 164 182 Q152 168 140 182 Q126 198 112 182 Q98 166 84 182 Z',f:pal.main,s:NV,w:8},
+    {t:'e',cx:152,cy:142,rx:40,ry:26,f:pal.belly,a:.7},
+    ...patternOps(pal,pattern,152,142,.7),
+    ...eyesOps(133,171,92,13),
+    {t:'c',cx:114,cy:112,r:7,f:pal.claw,a:.5},{t:'c',cx:190,cy:112,r:7,f:pal.claw,a:.5},
+    {t:'p',d:'M138 116 Q152 128 166 116',s:NV,w:6},
+  ],
+  pumpkin: (pal,pattern)=>[
+    {t:'p',d:'M152 42 Q146 16 170 12',s:'#2e8b2e',w:9},
+    {t:'e',cx:178,cy:24,rx:14,ry:8,f:'#5ef04b',s:NV,w:5},
+    {t:'e',cx:126,cy:210,rx:15,ry:9,f:pal.dark,s:NV,w:5,g:'A'},
+    {t:'e',cx:178,cy:210,rx:15,ry:9,f:pal.dark,s:NV,w:5,g:'B'},
+    {t:'e',cx:152,cy:130,rx:86,ry:76,f:pal.main,s:NV,w:8},
+    {t:'p',d:'M112 66 Q92 130 112 194',s:pal.dark,w:8,a:.5},
+    {t:'p',d:'M192 66 Q212 130 192 194',s:pal.dark,w:8,a:.5},
+    ...patternOps(pal,pattern,152,168,.55),
+    ...eyesOps(133,171,108,13),
+    {t:'c',cx:112,cy:128,r:7,f:pal.claw,a:.5},{t:'c',cx:192,cy:128,r:7,f:pal.claw,a:.5},
+    {t:'p',d:'M126 142 Q152 162 178 142',s:NV,w:7},
+  ],
+  robot: (pal,pattern)=>[
+    {t:'l',x1:152,y1:34,x2:152,y2:14,s:NV,w:6},
+    {t:'c',cx:152,cy:12,r:8,f:pal.sting,s:NV,w:5},
+    {t:'l',x1:112,y1:118,x2:82,y2:140,s:pal.dark,w:12,g:'A'},
+    {t:'c',cx:78,cy:146,r:14,f:pal.claw,s:NV,w:6,g:'A'},
+    {t:'l',x1:192,y1:118,x2:222,y2:140,s:pal.dark,w:12,g:'flick',px:192,py:118},
+    {t:'c',cx:226,cy:146,r:14,f:pal.claw,s:NV,w:6,g:'flick',px:192,py:118},
+    {t:'c',cx:130,cy:196,r:15,f:pal.dark,s:NV,w:6,g:'A'},
+    {t:'c',cx:174,cy:196,r:15,f:pal.dark,s:NV,w:6,g:'B'},
+    {t:'l',x1:152,y1:92,x2:152,y2:102,s:NV,w:8},
+    {t:'p',d:'M116 100 L188 100 Q198 100 198 112 L198 168 Q198 180 186 180 L118 180 Q106 180 106 168 L106 112 Q106 100 116 100 Z',f:pal.main,s:NV,w:8},
+    {t:'e',cx:152,cy:140,rx:32,ry:24,f:pal.belly,a:.8},
+    ...patternOps(pal,pattern,152,140,.5),
+    {t:'p',d:'M126 34 L178 34 Q192 34 192 50 L192 78 Q192 92 178 92 L126 92 Q112 92 112 78 L112 50 Q112 34 126 34 Z',f:pal.main,s:NV,w:8},
+    ...eyesOps(135,169,60,12),
+    {t:'p',d:'M136 80 L168 80',s:NV,w:6},
+    {t:'l',x1:144,y1:75,x2:144,y2:85,s:NV,w:4},{t:'l',x1:160,y1:75,x2:160,y2:85,s:NV,w:4},
+  ],
+  teddy: (pal,pattern)=>[
+    {t:'c',cx:114,cy:52,r:20,f:pal.main,s:NV,w:8},{t:'c',cx:190,cy:52,r:20,f:pal.main,s:NV,w:8},
+    {t:'c',cx:114,cy:52,r:9,f:pal.belly},{t:'c',cx:190,cy:52,r:9,f:pal.belly},
+    {t:'e',cx:92,cy:158,rx:17,ry:28,f:pal.main,s:NV,w:7,g:'A'},
+    {t:'e',cx:212,cy:158,rx:17,ry:28,f:pal.main,s:NV,w:7,g:'flick',px:212,py:132},
+    {t:'e',cx:126,cy:208,rx:17,ry:12,f:pal.dark,s:NV,w:6,g:'B'},
+    {t:'e',cx:178,cy:208,rx:17,ry:12,f:pal.dark,s:NV,w:6,g:'A'},
+    {t:'e',cx:152,cy:168,rx:56,ry:48,f:pal.main,s:NV,w:8},
+    {t:'e',cx:152,cy:176,rx:34,ry:28,f:pal.belly,a:.85},
+    ...patternOps(pal,pattern,152,176,.55),
+    {t:'c',cx:152,cy:88,r:48,f:pal.main,s:NV,w:8},
+    {t:'e',cx:152,cy:106,rx:22,ry:16,f:pal.belly},
+    {t:'c',cx:152,cy:100,r:7,f:NV},
+    {t:'p',d:'M141 112 Q152 121 163 112',s:NV,w:5},
+    ...eyesOps(131,173,80,12),
+  ],
+  dino: (pal,pattern)=>[
+    {t:'p',d:'M200 160 Q252 152 264 118',s:pal.dark,w:24,g:'flick',px:200,py:160},
+    {t:'p',d:'M200 160 Q252 152 264 118',s:pal.main,w:14,g:'flick',px:200,py:160},
+    {t:'e',cx:122,cy:202,rx:16,ry:14,f:pal.dark,s:NV,w:6,g:'A'},
+    {t:'e',cx:180,cy:202,rx:16,ry:14,f:pal.dark,s:NV,w:6,g:'B'},
+    {t:'p',d:'M104 70 L118 40 L132 66 L146 34 L160 62 L174 40 L186 68 Z',f:pal.claw,s:NV,w:6},
+    {t:'e',cx:150,cy:150,rx:68,ry:56,f:pal.main,s:NV,w:8},
+    {t:'e',cx:146,cy:166,rx:44,ry:32,f:pal.belly,a:.8},
+    ...patternOps(pal,pattern,146,164,.6),
+    {t:'c',cx:142,cy:88,r:46,f:pal.main,s:NV,w:8},
+    ...eyesOps(126,162,78,13),
+    {t:'c',cx:116,cy:104,r:3,f:NV},{t:'c',cx:130,cy:109,r:3,f:NV},
+    {t:'p',d:'M118 116 Q140 130 162 114',s:NV,w:6},
+    {t:'p',d:'M148 122 L153 131 L143 130 Z',f:'#fff',s:NV,w:3},
+  ],
+  cat: (pal,pattern)=>[
+    {t:'p',d:'M202 178 Q246 168 242 126',s:pal.dark,w:20,g:'flick',px:202,py:178},
+    {t:'p',d:'M202 178 Q246 168 242 126',s:pal.main,w:11,g:'flick',px:202,py:178},
+    {t:'p',d:'M116 60 L106 22 L144 44 Z',f:pal.main,s:NV,w:7},
+    {t:'p',d:'M188 60 L198 22 L160 44 Z',f:pal.main,s:NV,w:7},
+    {t:'p',d:'M119 52 L114 32 L134 44 Z',f:pal.belly},
+    {t:'p',d:'M185 52 L190 32 L170 44 Z',f:pal.belly},
+    {t:'c',cx:126,cy:206,r:13,f:pal.dark,s:NV,w:5,g:'A'},
+    {t:'c',cx:178,cy:206,r:13,f:pal.dark,s:NV,w:5,g:'B'},
+    {t:'e',cx:152,cy:168,rx:54,ry:46,f:pal.main,s:NV,w:8},
+    {t:'e',cx:152,cy:178,rx:34,ry:26,f:pal.belly,a:.8},
+    ...patternOps(pal,pattern,152,176,.55),
+    {t:'c',cx:152,cy:92,r:48,f:pal.main,s:NV,w:8},
+    ...eyesOps(133,171,86,13),
+    {t:'p',d:'M146 102 L158 102 L152 110 Z',f:pal.sting,s:NV,w:4},
+    {t:'p',d:'M142 116 Q147 122 152 116 Q157 122 162 116',s:NV,w:5},
+    {t:'l',x1:116,y1:100,x2:88,y2:94,s:NV,w:4},{t:'l',x1:116,y1:110,x2:88,y2:114,s:NV,w:4},
+    {t:'l',x1:188,y1:100,x2:216,y2:94,s:NV,w:4},{t:'l',x1:188,y1:110,x2:216,y2:114,s:NV,w:4},
+  ],
+  penguin: (pal,pattern)=>[
+    {t:'e',cx:86,cy:140,rx:14,ry:34,f:pal.dark,s:NV,w:6,g:'A'},
+    {t:'e',cx:218,cy:140,rx:14,ry:34,f:pal.dark,s:NV,w:6,g:'flick',px:218,py:112},
+    {t:'e',cx:130,cy:216,rx:17,ry:9,f:pal.claw,s:NV,w:5,g:'B'},
+    {t:'e',cx:174,cy:216,rx:17,ry:9,f:pal.claw,s:NV,w:5,g:'A'},
+    {t:'e',cx:152,cy:136,rx:64,ry:82,f:pal.dark,s:NV,w:8},
+    {t:'e',cx:152,cy:152,rx:42,ry:56,f:'#fff',a:.92},
+    ...patternOps(pal,pattern,152,158,.55),
+    ...eyesOps(133,171,84,13),
+    {t:'p',d:'M140 100 L164 100 L152 116 Z',f:pal.claw,s:NV,w:5},
+    {t:'c',cx:114,cy:104,r:7,f:pal.sting,a:.4},{t:'c',cx:190,cy:104,r:7,f:pal.sting,a:.4},
+  ],
+};
+/* ops are pure functions of (species, palette, pattern) — cache per combo */
+const CHAR_OPS_CACHE = {};
+function charOps(species, pal, pattern){
+  const key = species+'|'+pal.main+'|'+pattern;
+  return CHAR_OPS_CACHE[key] || (CHAR_OPS_CACHE[key] = SPECIES_BUILDERS[species](pal, pattern));
+}
+function opsToSVG(ops, size){
+  let inner='';
+  for(const o of ops){
+    const at=(o.a!=null?' opacity="'+o.a+'"':'')
+      +(o.f?' fill="'+o.f+'"':' fill="none"')
+      +(o.s?' stroke="'+o.s+'" stroke-width="'+(o.w||6)+'" stroke-linecap="round" stroke-linejoin="round"':'');
+    if(o.t==='p')      inner+='<path d="'+o.d+'"'+at+'/>';
+    else if(o.t==='c') inner+='<circle cx="'+o.cx+'" cy="'+o.cy+'" r="'+o.r+'"'+at+'/>';
+    else if(o.t==='e') inner+='<ellipse cx="'+o.cx+'" cy="'+o.cy+'" rx="'+o.rx+'" ry="'+o.ry+'"'+at+'/>';
+    else if(o.t==='l') inner+='<line x1="'+o.x1+'" y1="'+o.y1+'" x2="'+o.x2+'" y2="'+o.y2+'"'+at+'/>';
+  }
+  return '<svg width="'+size+'" height="'+Math.round(size*234/300)+'" viewBox="0 0 300 234" xmlns="http://www.w3.org/2000/svg">'+inner+'</svg>';
+}
+/* one door for every character picture: cards, home hero, box rewards */
+function charSVG(species, pal, pattern, size){
+  if(species==='scorpion' || !SPECIES_BUILDERS[species]) return scorpionSVG(pal, pattern, size);
+  return opsToSVG(charOps(species, pal, pattern), size);
 }
 
 /* ================= spawn points ================= */
@@ -1300,7 +1468,7 @@ function buildBrawlerGrid(){
     const card = document.createElement('button');
     card.className = 'br-card' + (owned ? ' owned':' locked') + (b.id===selectedBrawler ? ' sel':'');
     const face = document.createElement('div');
-    face.innerHTML = scorpionSVG(brawlerPal(b), b.pattern, 62);
+    face.innerHTML = charSVG(b.species, brawlerPal(b), b.pattern, 62);
     const nm = document.createElement('div'); nm.className='br-name';
     nm.textContent = b.name; nm.style.color = rarityColor(b.rarity);
     card.append(face, nm);
@@ -1428,7 +1596,7 @@ function makeChar(spawn, isPlayer, botIndex){
   return {
     x:spawn.x, y:spawn.y, isPlayer,
     name: isPlayer ? playerName() : bb.name,
-    pal: brawlerPal(bb), pattern: bb.pattern,
+    pal: brawlerPal(bb), pattern: bb.pattern, species: bb.species,
     dmg: Math.round(NEEDLE_DAMAGE * (1 + LEVEL_DMG_BONUS*(lvl-1))),
     hp: maxHp, maxHp: maxHp,
     speed: isPlayer ? PLAYER_SPEED : BOT_SPEED,
@@ -1574,7 +1742,7 @@ function refreshMeta(){
   for(const k in cur){ const e=document.getElementById(k); if(e) e.textContent = cur[k]; }
   const hero = document.getElementById('homeHero');
   const b = BRAWLERS[selectedBrawler] || BRAWLERS[0];
-  hero.innerHTML = scorpionSVG(brawlerPal(b), b.pattern, 180)
+  hero.innerHTML = charSVG(b.species, brawlerPal(b), b.pattern, 180)
     + '<div style="font-weight:900;color:#fff;font-size:18px;text-shadow:0 2px 0 rgba(0,0,0,.3)">'+b.name+'</div>';
 }
 function goHome(){
@@ -1675,7 +1843,7 @@ dropIcon.addEventListener('click', ()=>{
     const ra=document.createElement('div'); ra.className='reward-rarity';
     const na=document.createElement('div'); na.className='reward-name';
     if(item.type==='brawler'){
-      em.innerHTML = scorpionSVG(brawlerPal(item.brawler), item.brawler.pattern, 74);
+      em.innerHTML = charSVG(item.brawler.species, brawlerPal(item.brawler), item.brawler.pattern, 74);
       ra.textContent = 'NEW BRAWLER!'; ra.style.color = rarityColor(item.brawler.rarity);
       na.textContent = item.brawler.name;
     } else {
@@ -2116,6 +2284,54 @@ function drawScorpion(c){
   ctx.restore();
 }
 
+/* draws ANY species on the battle canvas — same bob/waddle feel as the scorpion */
+function drawChar(c){
+  if(c.species==='scorpion' || !SPECIES_BUILDERS[c.species]) return drawScorpion(c);
+  const s = 0.30;
+  const bob = c.moving ? Math.sin(c.animT*14)*2.5 : Math.sin(c.animT*3)*2;
+  const waddle = c.moving ? Math.sin(c.animT*14)*0.06 : 0;
+  const legSwing = c.moving ? Math.sin(c.animT*16)*9 : 0;
+
+  ctx.save();
+  if(inBush(c)) ctx.globalAlpha = 0.5; // peek-a-boo! hidden in a bush
+  ctx.translate(c.x, c.y + bob);
+  ctx.scale(c.face*s, s);
+  ctx.rotate(waddle);
+  ctx.translate(-152, -130);
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  const baseAlpha = ctx.globalAlpha;
+
+  for(const o of charOps(c.species, c.pal, c.pattern)){
+    ctx.save();
+    if(o.g==='A')      ctx.translate(legSwing*1.1, 0);
+    else if(o.g==='B') ctx.translate(-legSwing*1.1, 0);
+    else if(o.g==='flick' && c.tailFlick>0){
+      ctx.translate(o.px, o.py);
+      ctx.rotate(-0.5*(c.tailFlick/0.18));
+      ctx.translate(-o.px, -o.py);
+    }
+    ctx.globalAlpha = baseAlpha * (o.a!=null ? o.a : 1);
+    if(o.t==='p'){
+      const p2 = o._p2d || (o._p2d = new Path2D(o.d));
+      if(o.f){ ctx.fillStyle=o.f; ctx.fill(p2); }
+      if(o.s){ ctx.strokeStyle=o.s; ctx.lineWidth=o.w||6; ctx.stroke(p2); }
+    } else if(o.t==='c'){
+      ctx.beginPath(); ctx.arc(o.cx,o.cy,o.r,0,Math.PI*2);
+      if(o.f){ ctx.fillStyle=o.f; ctx.fill(); }
+      if(o.s){ ctx.strokeStyle=o.s; ctx.lineWidth=o.w||6; ctx.stroke(); }
+    } else if(o.t==='e'){
+      ctx.beginPath(); ctx.ellipse(o.cx,o.cy,o.rx,o.ry,0,0,Math.PI*2);
+      if(o.f){ ctx.fillStyle=o.f; ctx.fill(); }
+      if(o.s){ ctx.strokeStyle=o.s; ctx.lineWidth=o.w||6; ctx.stroke(); }
+    } else if(o.t==='l'){
+      ctx.beginPath(); ctx.moveTo(o.x1,o.y1); ctx.lineTo(o.x2,o.y2);
+      ctx.strokeStyle=o.s; ctx.lineWidth=o.w||6; ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawHpBar(c){
   const ratio = c.hp/c.maxHp;
   const barW = c.isPlayer ? 76 : 60;
@@ -2266,7 +2482,7 @@ function draw(){
   drawArena();
   if(mode==='home'||mode==='mapselect'||mode==='reward'||mode==='editor') return; // overlay covers canvas
   const sorted=[...chars].filter(c=>c.alive).sort((a,b)=>a.y-b.y);
-  for(const c of sorted) drawScorpion(c);
+  for(const c of sorted) drawChar(c);
   for(const c of sorted) drawPoisonBubbles(c);
   for(const n of needles) drawNeedle(n);
   for(const c of sorted){ drawHpBar(c); drawNameTag(c); }

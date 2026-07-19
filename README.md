@@ -8,8 +8,10 @@ Original IP — inspired by the feel of Brawl Stars, 100% our own characters and
 Open `index.html` in any browser — that's it. One file, no build, no server.
 
 ## What's inside
-- Solo Showdown: you + 9 easy bots, last scorpion standing
-- 100 brawlers with rarities, unlocked via boxes or the shop
+- Solo Showdown: you + 9 easy bots, last brawler standing
+- 100 brawlers across 8 species — scorpions, friendly ghosts, happy pumpkins,
+  toy robots, teddy bears, dinos, cats & penguins (all original, all kid-friendly) —
+  with rarities, unlocked via boxes or the shop
 - Profiles with avatar maker (Messi-Style / Ronaldo-Style / Ganesh presets), PIN login, everything saves locally
 - Star Drops → Mega Boxes → SUPER BOXES with coins 🪙, Power Points 🔴, gems 💎, Hyper Gems 💠
 - Brawler upgrades (Lv 1–5) using Power Points + coins
