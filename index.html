@@ -2,23 +2,68 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e6fe0">
 <title>SUPER ARENA — M1.5 Prototype</title>
 <style>
   /* ===== Page (palette sampled from Claude Design reference) ===== */
-  * { margin:0; padding:0; box-sizing:border-box; }
-  html,body { height:100%; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; }
+  html,body { height:100%; height:100dvh; }
   body {
     background:#dff3ff;
     display:flex; align-items:center; justify-content:center;
     font-family:'Baloo 2','Arial Rounded MT Bold','Comic Sans MS','Chalkboard SE',sans-serif;
     overflow:hidden;
+    overscroll-behavior:none;
+    -webkit-user-select:none; user-select:none;
   }
   #stage {
     position:relative;
-    width:min(100vw, calc(100vh * 1280 / 720), 1280px);
+    width:min(100vw, calc(100dvh * 1280 / 720), 1280px);
     aspect-ratio:1280/720;
+    touch-action:none;
   }
-  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; border-radius:18px; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; border-radius:18px; touch-action:none; }
+
+  /* ===== Mobile touch controls ===== */
+  #touchControls { position:absolute; inset:0; display:none; pointer-events:none; z-index:500; }
+  #touchControls > * { pointer-events:auto; }
+  .joy-base {
+    position:absolute; left:4%; bottom:6%;
+    width:min(28vw,150px); height:min(28vw,150px);
+    background:rgba(255,255,255,.18); border:3px solid rgba(255,255,255,.5);
+    border-radius:50%;
+  }
+  .joy-thumb {
+    position:absolute; left:50%; top:50%;
+    width:44%; height:44%; margin:-22% 0 0 -22%;
+    background:rgba(255,255,255,.75); border:3px solid #143a66;
+    border-radius:50%;
+    transition:transform .05s linear;
+  }
+  .shoot-btn {
+    position:absolute; right:5%; bottom:8%;
+    width:min(20vw,110px); height:min(20vw,110px);
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#ff8a4c,#e0400c 70%);
+    border:4px solid #143a66; box-shadow:0 6px 0 #7a2400;
+    font-size:min(9vw,44px);
+    display:flex; align-items:center; justify-content:center;
+    color:#fff;
+  }
+  .shoot-btn:active { transform:translateY(4px); box-shadow:0 2px 0 #7a2400; }
+
+  #rotatePrompt {
+    position:fixed; inset:0; display:none;
+    flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    background:linear-gradient(180deg,#1fa9ff,#0e6fe0 60%,#0c53ad);
+    z-index:9999; text-align:center; color:#fff;
+  }
+  #rotatePrompt .spin { font-size:64px; animation:rotateHint 1.6s ease-in-out infinite; }
+  @keyframes rotateHint { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(-90deg)} }
 
   .overlay {
     position:absolute; inset:0; display:none; flex-direction:column;
@@ -298,6 +343,16 @@
 <body>
 <div id="stage">
   <canvas id="game" width="1280" height="720"></canvas>
+
+  <!-- ===== Mobile touch controls (Optimization milestone) ===== -->
+  <div id="touchControls">
+    <div class="joy-base" id="joyBase"><div class="joy-thumb" id="joyThumb"></div></div>
+    <button class="shoot-btn" id="shootBtn">💥</button>
+  </div>
+  <div id="rotatePrompt">
+    <div class="spin">📱</div>
+    <div class="headline" style="font-size:min(6vw,34px)">Turn your phone sideways!</div>
+  </div>
 
   <!-- ===== HOME ===== -->
   <div id="homeScreen" class="overlay blue-bg">
@@ -1182,7 +1237,7 @@ function renderPinDots(el, pin, showDigits){
 function showPicker(){
   mode = 'picker';
   hide(homeEl); hide(mapEl); hide(endEl); hide(rewardEl); hide(editorEl);
-  leaveBtn.style.display = 'none';
+  setPlayControlsVisible(false);
   hideProfileScreens();
   const grid = document.getElementById('pickerGrid');
   grid.textContent = '';
@@ -1248,7 +1303,7 @@ function showWelcome(){
   mode = 'welcome';
   isTraining = true;
   hide(homeEl); hide(mapEl); hide(endEl); hide(rewardEl); hide(editorEl);
-  leaveBtn.style.display = 'none';
+  setPlayControlsVisible(false);
   hideProfileScreens();
   document.getElementById('storageNote1').style.display = storageOK ? 'none' : 'block';
   show(welcomeEl);
@@ -1325,7 +1380,7 @@ function refreshMaker(){
 function openAvatarMaker(){
   mode = 'avatar';
   hide(endEl); hide(homeEl); hide(mapEl); hide(rewardEl); hide(editorEl);
-  leaveBtn.style.display = 'none';
+  setPlayControlsVisible(false);
   hideProfileScreens();
   if(!makerBuilt) buildMaker();
   currentAvatar = defaultAvatar();
@@ -1520,7 +1575,7 @@ function buildBrawlerGrid(){
 function goBrawlers(){
   mode='brawlers';
   hide(homeEl); hide(mapEl); hide(endEl); hide(rewardEl); hide(editorEl);
-  leaveBtn.style.display='none';
+  setPlayControlsVisible(false);
   hideProfileScreens();
   buildBrawlerGrid(); refreshMeta();
   show(brawlerEl);
@@ -1585,6 +1640,74 @@ addEventListener('keydown', e=>{
 });
 addEventListener('keyup', e=>{ keys[e.key.length===1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; });  // QA fix: no stuck keys on tab-switch
+
+/* ===== Mobile touch controls (Optimization milestone) ===== */
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+const touchControlsEl = document.getElementById('touchControls');
+const rotatePromptEl = document.getElementById('rotatePrompt');
+
+function setPlayControlsVisible(v){
+  leaveBtn.style.display = v ? 'block' : 'none';
+  touchControlsEl.style.display = (v && isTouchDevice) ? 'block' : 'none';
+}
+
+function checkOrientation(){
+  if(!isTouchDevice){ rotatePromptEl.style.display='none'; return; }
+  rotatePromptEl.style.display = (window.innerHeight > window.innerWidth) ? 'flex' : 'none';
+}
+addEventListener('resize', checkOrientation);
+addEventListener('orientationchange', checkOrientation);
+checkOrientation();
+
+if(isTouchDevice){
+  const joyBase = document.getElementById('joyBase');
+  const joyThumb = document.getElementById('joyThumb');
+  const shootBtn = document.getElementById('shootBtn');
+  let joyTouchId = null, baseRect = null;
+  const DEAD = 0.25;
+
+  function setDirKeys(dx, dy){
+    keys['w'] = dy < -DEAD; keys['s'] = dy > DEAD;
+    keys['a'] = dx < -DEAD; keys['d'] = dx > DEAD;
+  }
+  function clearDirKeys(){ keys['w']=keys['a']=keys['s']=keys['d']=false; }
+
+  joyBase.addEventListener('touchstart', e=>{
+    e.preventDefault();
+    if(joyTouchId!==null) return;
+    const t = e.changedTouches[0];
+    joyTouchId = t.identifier;
+    baseRect = joyBase.getBoundingClientRect();
+  }, {passive:false});
+
+  joyBase.addEventListener('touchmove', e=>{
+    if(joyTouchId===null) return;
+    e.preventDefault();
+    const t = [...e.changedTouches].find(t=>t.identifier===joyTouchId);
+    if(!t) return;
+    const cx = baseRect.left + baseRect.width/2, cy = baseRect.top + baseRect.height/2;
+    let dx = (t.clientX - cx) / (baseRect.width/2);
+    let dy = (t.clientY - cy) / (baseRect.height/2);
+    const len = Math.hypot(dx,dy);
+    if(len > 1){ dx/=len; dy/=len; }
+    joyThumb.style.transform = `translate(${dx*baseRect.width*0.28}px, ${dy*baseRect.height*0.28}px)`;
+    setDirKeys(dx, dy);
+  }, {passive:false});
+
+  function endJoy(e){
+    const t = [...e.changedTouches].find(t=>t.identifier===joyTouchId);
+    if(!t) return;
+    joyTouchId = null;
+    clearDirKeys();
+    joyThumb.style.transform = 'translate(0,0)';
+  }
+  joyBase.addEventListener('touchend', endJoy);
+  joyBase.addEventListener('touchcancel', endJoy);
+
+  shootBtn.addEventListener('touchstart', e=>{ e.preventDefault(); keys[' ']=true; }, {passive:false});
+  shootBtn.addEventListener('touchend',   e=>{ e.preventDefault(); keys[' ']=false; }, {passive:false});
+  shootBtn.addEventListener('touchcancel',e=>{ e.preventDefault(); keys[' ']=false; });
+}
 
 function makeChar(spawn, isPlayer, botIndex){
   // bots grab a random brawler each round — sneak peek at ones you don't own yet!
@@ -1747,7 +1870,7 @@ function refreshMeta(){
 }
 function goHome(){
   mode='home';
-  hide(mapEl); hide(endEl); hide(rewardEl); hide(editorEl); leaveBtn.style.display='none';
+  hide(mapEl); hide(endEl); hide(rewardEl); hide(editorEl); setPlayControlsVisible(false);
   hideProfileScreens();
   refreshMeta(); refreshChip(); show(homeEl);
 }
@@ -1763,7 +1886,7 @@ function startRound(){
   countdownT = 3.6;
   mode = 'countdown';
   hide(homeEl); hide(mapEl); hide(endEl); hide(rewardEl); hideProfileScreens();
-  leaveBtn.style.display = 'block';
+  setPlayControlsVisible(true);
 }
 function leaveMidGame(){
   // no trophies, no Star Drop for quitting
@@ -1772,7 +1895,7 @@ function leaveMidGame(){
 }
 function endRound(playerWon){
   mode = 'end';
-  leaveBtn.style.display='none';
+  setPlayControlsVisible(false);
   const placement = playerWon ? 1 : chars.filter(c=>c.alive).length + 1;
   const earned = TROPHY_TABLE[Math.min(placement-1, TROPHY_TABLE.length-1)] || 0;
   trophies += earned;
